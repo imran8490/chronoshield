@@ -309,3 +309,8 @@ ChronoShield is not safety-certified and is not intended for direct deployment i
 MIT — see LICENSE.
 
 **ChronoShield — The right command at the wrong time is still a threat.**
+## Demo Video
+
+[![ChronoShield V4.0 Demo](https://img.youtube.com/vi/H9syjCSSxgQ/0.jpg)](https://youtu.be/H9syjCSSxgQ)
+
+[Watch the full demonstration on YouTube](https://youtu.be/H9syjCSSxgQ)
