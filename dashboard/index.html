@@ -1,0 +1,218 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChronoShield V4.0</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080f1c;color:#e6edf7;font:15px Arial,sans-serif}
+main{max-width:1440px;margin:auto;padding:28px}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+h1{letter-spacing:3px;color:#36e6bc;margin-bottom:8px}
+h2{font-size:18px}
+small,p{color:#91a5bc}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;margin:24px 0}
+.panel{background:#111d2d;border:1px solid #23364b;border-radius:12px;padding:20px;margin-bottom:16px}
+.metric{font-size:36px;font-weight:bold;margin-top:12px;color:#36e6bc}
+button{background:#16364a;color:#e6edf7;border:1px solid #36e6bc;padding:12px 18px;border-radius:7px;cursor:pointer;margin:4px}
+button:hover{background:#24536a}
+button:disabled{opacity:.5}
+.bar{background:#233247;height:10px;border-radius:8px;margin:8px 0 18px;overflow:hidden}
+.fill{height:100%;background:#36b9cf}
+.good{color:#36e6bc}
+.bad{color:#ff7373}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse}
+td,th{padding:10px;text-align:left;border-bottom:1px solid #23364b}
+.scroll{max-height:350px;overflow:auto}
+svg{width:100%;max-height:220px}
+input{width:100%;accent-color:#36e6bc}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div>
+<h1>CHRONOSHIELD</h1>
+<p>V4.0 | Temporal Security Firewall</p>
+</div>
+<div id="status">Loading telemetry...</div>
+</header>
+
+<small>QNX Neutrino 8.0 | Recorded telemetry | Simulated actuator</small>
+
+<div class="grid" id="metrics"></div>
+
+<section class="panel">
+<h2>Robotic Actuator Replay</h2>
+<svg viewBox="0 0 1000 220">
+<rect x="40" y="170" width="920" height="15" rx="5" fill="#33465c"/>
+<line x1="914" y1="20" x2="914" y2="190" stroke="#ff7373" stroke-dasharray="8 6"/>
+<text x="905" y="15" fill="#ff7373" text-anchor="end" font-size="13">950 mm soft limit</text>
+<g id="robot">
+<rect x="-35" y="145" width="70" height="25" rx="5" fill="#647c94"/>
+<path d="M0 145 L0 100 L45 45 L85 85" fill="none" stroke="#4e7397" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cy="100" r="10" fill="#36e6bc"/>
+<circle cx="45" cy="45" r="10" fill="#36e6bc"/>
+<circle cx="85" cy="85" r="10" fill="#36e6bc"/>
+</g>
+<text x="40" y="207" fill="#91a5bc">0 mm</text>
+<text x="960" y="207" fill="#91a5bc" text-anchor="end">1000 mm</text>
+</svg>
+<p id="robotInfo">Waiting for verified data</p>
+<input id="seek" type="range" min="0" max="0" value="0" disabled>
+<button id="play" disabled>Play replay</button>
+<button id="pause">Pause</button>
+<small>Illustrative replay of logged gateway state snapshots.</small>
+</section>
+
+<section class="panel">
+<h2>Rejection Analysis</h2>
+<div id="reasons"></div>
+</section>
+
+<section class="panel">
+<h2>TimeWitness Integrity</h2>
+<button id="verify">Verify original log</button>
+<button id="tamper">Verify tampered log</button>
+<pre id="integrity">Awaiting verification</pre>
+<small>Public demonstration key. Not production-grade authentication.</small>
+</section>
+
+<section class="panel">
+<h2>Recorded Security Events</h2>
+<div class="scroll">
+<table>
+<thead><tr><th>Record</th><th>Event</th><th>Reason</th><th>Score</th></tr></thead>
+<tbody id="events"></tbody>
+</table>
+</div>
+</section>
+
+<p>Research prototype. Counterfactual hazards are simulated outcomes, not observed physical accidents.</p>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let frames = [], timer = null;
+
+function stop(){
+  clearInterval(timer);
+  timer = null;
+}
+
+function showFrame(i){
+  const e = frames[i];
+  if(!e) return;
+  const x = 40 + Math.max(0,Math.min(1000,e.position_mm))*0.92;
+  $("robot").setAttribute("transform",`translate(${x},0)`);
+  $("robotInfo").textContent =
+    `Record ${e.index} | Position ${e.position_mm.toFixed(1)} mm | Velocity ${e.velocity_mm_s.toFixed(1)} mm/s | ${e.reason} | Safe latch snapshot: ${e.safe ? "ON" : "OFF"}`;
+  $("seek").value = i;
+}
+
+function showIntegrity(d){
+  $("integrity").textContent = d.integrity.message;
+  $("integrity").className = d.integrity.verified ? "good" : "bad";
+}
+
+async function request(path){
+  const r = await fetch(path,{cache:"no-store"});
+  if(!r.ok) throw new Error(`HTTP ${r.status}`);
+  return await r.json();
+}
+
+async function load(){
+  stop();
+  try{
+    const d = await request("/api/telemetry");
+    showIntegrity(d);
+    if(!d.integrity.verified) throw new Error("Log verification failed");
+    $("status").textContent = "VERIFIED LOG";
+    $("status").className = "good";
+    const s = d.summary;
+    const cards = [
+      ["Forensic records",s.records],
+      ["Logged rejections",s.logged_rejected],
+      ["Unknown execution",s.unknown_execution],
+      ["Simulated hazards",s.simulated_hazards],
+      ["Watchdog trips",s.watchdog_trips],
+      ["Flagged commands",s.flagged],
+      ["Counterfactuals",s.counterfactuals]
+    ];
+    $("metrics").replaceChildren();
+    for(const [name,value] of cards){
+      const p=document.createElement("div");
+      p.className="panel";
+      const label=document.createElement("small");
+      label.textContent=name;
+      const v=document.createElement("div");
+      v.className="metric";
+      v.textContent=value.toLocaleString();
+      p.append(label,v);
+      $("metrics").append(p);
+    }
+    $("reasons").replaceChildren();
+    const reasons=Object.entries(s.rejection_reasons).sort((a,b)=>b[1]-a[1]);
+    const max=Math.max(1,...reasons.map(r=>r[1]));
+    for(const [name,count] of reasons){
+      const label=document.createElement("div");
+      label.textContent=`${name} - ${count}`;
+      const bar=document.createElement("div");
+      bar.className="bar";
+      const fill=document.createElement("div");
+      fill.className="fill";
+      fill.style.width=`${count/max*100}%`;
+      bar.append(fill);
+      $("reasons").append(label,bar);
+    }
+    frames=d.events.filter(e=>e.type==="DECISION");
+    $("seek").max=Math.max(0,frames.length-1);
+    $("seek").disabled=!frames.length;
+    $("play").disabled=!frames.length;
+    showFrame(0);
+    $("events").replaceChildren();
+    for(const e of d.events){
+      const tr=document.createElement("tr");
+      for(const value of [e.index,e.type,e.reason,e.score == null ? "N/A" : Number(e.score).toFixed(3)]){
+        const td=document.createElement("td");
+        td.textContent=value;
+        tr.append(td);
+      }
+      $("events").append(tr);
+    }
+  }catch(e){
+    $("status").textContent=e.message;
+    $("status").className="bad";
+    $("metrics").replaceChildren();
+    $("reasons").replaceChildren();
+    $("events").replaceChildren();
+    frames=[];
+    $("seek").disabled=true;
+    $("play").disabled=true;
+    $("robotInfo").textContent="No verified telemetry";
+  }
+}
+
+$("seek").oninput=()=>showFrame(Number($("seek").value));
+$("pause").onclick=stop;
+$("play").onclick=()=>{
+  stop();
+  let i=Number($("seek").value);
+  if(i>=frames.length-1)i=0;
+  timer=setInterval(()=>{
+    showFrame(i++);
+    if(i>=frames.length)stop();
+  },80);
+};
+$("verify").onclick=load;
+$("tamper").onclick=async()=>{
+  try{showIntegrity(await request("/api/tampered"))}
+  catch(e){$("integrity").textContent=e.message}
+};
+load();
+</script>
+</body>
+</html>

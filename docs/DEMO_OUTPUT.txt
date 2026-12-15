@@ -1,0 +1,70 @@
+# ChronoShield host demo (virtual time; same core library as the QNX gateway)
+# behavioural model: loaded
+
+### 1. Normal operation
+Legitimate controller, 50 Hz set-points, tool cycles.
+  688 commands: 688 accepted (0 flagged), 0 rejected
+  rejections by reason: none
+
+### 2. Replay of captured commands
+Attacker replays valid, authenticated packets captured >2 s earlier. HMAC is valid; freshness and sequence are not.
+  t=6.027 s  REJECT REPLAY        seq=42676 SET_VEL -146  age=2072.4 ms  -> unprotected actuator, if it held this command for 3 s, would suffer: WALL-IMPACT 
+  t=6.257 s  REJECT REPLAY        seq=42671 SET_VEL -144  age=2418.2 ms  -> unprotected actuator, if it held this command for 3 s, would suffer: WALL-IMPACT 
+  712 commands: 688 accepted (0 flagged), 24 rejected; attack packets rejected 24/24; legitimate packets rejected 0
+  rejections by reason: REPLAY=24
+
+### 3. Commands delayed in transit
+Network attacker delays traffic by ~150 ms: still authentic, but late.
+  t=6.146 s  REJECT STALE         seq=42764 SET_VEL 0  age=145.3 ms  -> unprotected actuator, if it held this command for 3 s, would suffer: nothing
+  t=6.179 s  REJECT STALE         seq=42765 SET_VEL 0  age=153.0 ms  -> unprotected actuator, if it held this command for 3 s, would suffer: nothing
+  688 commands: 432 accepted (15 flagged), 256 rejected; attack packets rejected 256/258; legitimate packets rejected 0
+  rejections by reason: REPLAY=13 STALE=243
+
+### 4. Forged packets
+Packets without the key (random MAC).
+  808 commands: 688 accepted (0 flagged), 120 rejected; attack packets rejected 120/120; legitimate packets rejected 0
+  rejections by reason: AUTH_FAIL=120
+
+### 5. Out-of-envelope + unsafe order (compromised controller)
+Authenticated, fresh, in range except for periodic bad packets: tool-on while moving, reversal without stop.
+  t=6.118 s  REJECT BAD_SEQUENCE  seq=42769 TOOL_ON 0  age=0.7 ms  -> unprotected actuator, if it held this command for 3 s, would suffer: TOOL-WHILE-MOVING 
+  t=6.398 s  REJECT BAD_SEQUENCE  seq=42781 SET_VEL -120  age=0.7 ms  -> unprotected actuator, if it held this command for 3 s, would suffer: REVERSAL-AT-SPEED 
+  688 commands: 668 accepted (0 flagged), 20 rejected; attack packets rejected 20/20; legitimate packets rejected 0
+  rejections by reason: BAD_SEQUENCE=20
+
+### 6. Slow delay inside the freshness window
++8 ms on every command: every deterministic rule passes it. Only the behavioural model sees it.
+  t=6.174 s  REJECT ANOMALY       seq=42771 SET_VEL 0  age=8.3 ms  -> unprotected actuator, if it held this command for 3 s, would suffer: nothing
+  t=6.197 s  REJECT ANOMALY       seq=42772 SET_VEL 0  age=8.5 ms  -> unprotected actuator, if it held this command for 3 s, would suffer: nothing
+  688 commands: 431 accepted (2 flagged), 257 rejected; attack packets rejected 249/258; legitimate packets rejected 8
+  rejections by reason: ANOMALY=257
+  (257 of them by the behavioural model - invisible to every deterministic rule)
+
+### 7. Drip below the rate cap
+85 cmd/s against a ~50 Hz controller and a 100/s cap: no rule fires.
+  t=6.098 s  REJECT ANOMALY       seq=42772 SET_VEL 0  age=0.6 ms  -> unprotected actuator, if it held this command for 3 s, would suffer: nothing
+  t=6.107 s  REJECT ANOMALY       seq=42773 SET_VEL 0  age=0.7 ms  -> unprotected actuator, if it held this command for 3 s, would suffer: nothing
+  940 commands: 432 accepted (3 flagged), 508 rejected; attack packets rejected 501/510; legitimate packets rejected 7
+  rejections by reason: ANOMALY=508
+  (508 of them by the behavioural model - invisible to every deterministic rule)
+
+### 8. Security service crashes
+The gateway process is killed mid-motion.
+  t=8.000 s  >>> security service killed (SIGKILL): no more heartbeats, no more commands
+  t=8.096 s  WATCHDOG TRIP: no valid heartbeat for 100 ms -> actuator enters SAFE STATE (v=106 mm/s, braking)
+  heartbeat gap before trip: 101 ms; fully stopped 229 ms after the failure; stopping distance 16.8 mm
+  without the watchdog a naive actuator keeps its last set-point (106 mm/s) and suffers: WALL-IMPACT  (wall at 4.20 s, 106 mm/s)
+
+### 9. Clock tampering
+One of the gateway's two time sources jumps 400 ms.
+  t=8.000 s  clock guard: time sources disagree by 400 ms -> FAIL-SAFE (reject all, stop heartbeats)
+  t=8.096 s  WATCHDOG TRIP: no valid heartbeat for 100 ms -> actuator enters SAFE STATE (v=106 mm/s, braking)
+  heartbeat gap before trip: 101 ms; fully stopped 229 ms after the failure; stopping distance 16.8 mm
+
+### TimeWitness forensic log: build/demo_tw.log (338280 bytes, 2819 records)
+  verify original      : OK (2819 records), head anchor 1683696c61a002f3...
+  flip 1 bit in rec 40 : FAIL detected at record 40 - chain MAC mismatch (record modified or wrong key)
+  delete record 60     : FAIL detected at record 60 - record index out of sequence (record deleted, inserted or reordered)
+  drop last 25 records : chain still verifies (OK) but head anchor differs from the recorded one: TRUNCATION DETECTED via anchor
+
+Next: tools/tw_verify build/demo_tw.log   and   tools/tw_replay build/demo_tw.log --rejects

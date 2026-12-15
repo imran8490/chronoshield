@@ -1,0 +1,60 @@
+{
+  "train_windows": 109370,
+  "val_windows": 72864,
+  "features": [
+    "log_median_sender_interval_ms",
+    "log_mad_sender_interval_ms",
+    "log_median_age_ms",
+    "log_mad_age_ms",
+    "log_mean_abs_dvel",
+    "vel_sign_flips",
+    "frac_non_setvel",
+    "tool_toggles"
+  ],
+  "mean": [
+    2.985657951099335,
+    -0.3504798472686041,
+    1.0530561593896788,
+    -0.22598646015116972,
+    0.6512737229959668,
+    0.0,
+    0.01063877205815123,
+    0.09660784493005395
+  ],
+  "std": [
+    0.11439003298475411,
+    0.6297013626055827,
+    0.4841254013922401,
+    0.6685894283419918,
+    0.6381590490902858,
+    0.1414213562373095,
+    0.03162277660168379,
+    0.29542438493216344
+  ],
+  "train_score_quantiles": {
+    "0.5": 0.20660275386400434,
+    "0.9": 0.9412412333080972,
+    "0.99": 0.9739910762383853,
+    "0.999": 1.0474722516918105,
+    "0.9999": 1.1787787172573359,
+    "1.0": 1.2562668128891787
+  },
+  "val_score_quantiles": {
+    "0.5": 0.20491752520152842,
+    "0.9": 0.9739910762383853,
+    "0.99": 0.9739910762383853,
+    "0.999": 1.0059823163257986,
+    "0.9999": 1.1421772320151764,
+    "1.0": 1.2121926280680182
+  },
+  "group_scale": [
+    5.6872283239238195,
+    2.4284085195429417
+  ],
+  "flag_thr": 1.0059823163257986,
+  "reject_thr": 1.5,
+  "val_fraction_above_flag": 0.0010430390865173475,
+  "val_fraction_above_reject": null,
+  "original_reject_thr": 1.8182889421020274,
+  "calibration_note": "Experimental threshold selected using synthetic continuous-session sweep; original normal validation fraction not recomputed."
+}

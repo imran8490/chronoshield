@@ -1,0 +1,27 @@
+build/
+bin-*/
+ml/*.csv
+__pycache__/
+*.log
+
+# Local archives and temporary files
+*.zip
+*.tar.gz
+*.bak
+*.pyc
+
+# Private credentials
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.pfx
+
+# IDE configuration
+.vscode/
+.idea/
+
+# Public demonstration evidence
+!evidence/phase2b_cs_tw.log
+!evidence/phase2b_tampered.log
